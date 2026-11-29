@@ -2539,7 +2539,7 @@ function admRecibos(){
   return '<section class="block rc-pega"><h2 style="margin:0 0 6px">Pega el mensaje del cliente</h2><p class="hint" style="margin:0 0 8px">Su cotización: se aparta la fecha y se arma su recibo solos.</p><label class="field" style="margin:0"><textarea id="rc-nuevo" rows="2" placeholder="Pega la cotización o escribe una nota" aria-label="Mensaje del cliente o nota">'+esc(pasteBuf['rc-nuevo']||'')+'</textarea></label>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn btn-main sm" data-a="rc-clip">📋 Pegar y armar</button><button type="button" class="btn btn-line sm" data-a="rc-pegar">Listo</button><button type="button" class="btn btn-ghost sm" data-a="recibo-nuevo">Recibo en blanco</button></div></section>'+
   /* 21 nov: los recibos se muestran de la fecha más reciente a la más antigua; sin fecha, al final. Los índices son los de REC. */
-  (REC.length?admRecibosLista((function(){var V=[],N=[];var T=recTopIds();REC.forEach(function(r,i){(!r.cliente&&!(r.lineas||[]).length||(r.id&&T.indexOf(r.id)>=0)?V:N).push(i);});return {V:V,N:N};})()):'<p class="hint">Todavía no hay recibos.</p>');
+  (REC.length?admRecibosLista((function(){var V=[],N=[];var T=recTopIds();REC.forEach(function(r,i){(!r.cliente&&!(r.lineas||[]).length||(r.id&&T.indexOf(r.id)>=0&&!r.ineOk)?V:N).push(i);});return {V:V,N:N};})()):'<p class="hint">Todavía no hay recibos.</p>');
 }
 function admRecibosLista(G){
   /* 21 nov, Sergio: el recibo nuevo (en blanco) va fijo arriba, siempre visible; abajo el botón «Ver recibos» con todos los demás */
