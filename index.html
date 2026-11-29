@@ -2532,6 +2532,7 @@ function aplicarCorrecciones(){
 function recListaPon(v){A.recLista=!!v;try{sessionStorage.setItem('kalli-rec-lista',v?'1':'0');}catch(e){}}
 /* el recibo que se está armando (nuevo, pegado o de nota) se queda fijo arriba aunque ya tenga cliente; se recuerda en la sesión (hasta 3) */
 function recTopIds(){if(!A.recTop){try{A.recTop=JSON.parse(sessionStorage.getItem('kalli-rec-top')||'[]');}catch(e){A.recTop=[];}if(!Array.isArray(A.recTop))A.recTop=[];}return A.recTop;}
+function recSoltar(id){A.recTop=recTopIds().filter(function(x){return x!==id;});try{sessionStorage.setItem('kalli-rec-top',JSON.stringify(A.recTop));}catch(e){}}
 function recVer(id){if(!id)return;var L=recTopIds().filter(function(x){return x!==id;});L.unshift(id);A.recTop=L.slice(0,3);try{sessionStorage.setItem('kalli-rec-top',JSON.stringify(A.recTop));}catch(e){}}
 function admRecibos(){
   if(A.recLista==null){try{A.recLista=sessionStorage.getItem('kalli-rec-lista')==='1';}catch(e){A.recLista=false;}}
@@ -2562,7 +2563,7 @@ function admReciboCard(i){var r=REC[i];
         (r.cargoDe?(R.saldo>0&&waCargoDanos(r)?'<a class="btn btn-wa" id="rc-send-'+i+'" href="'+esc(waCargoDanos(r))+'" target="_blank" rel="noopener">Enviar cargo por daños'+(r.cliente?' a '+esc(String(r.cliente).split(' ')[0]):'')+'</a><p class="hint" style="margin:0">Después mándale las fotos de evidencia en el mismo chat.</p>':''):
         contratoEstadoHtml(r,i)+
         (r.ineNombre&&!r.ineOk?'':'<a class="btn btn-wa" id="rc-send-'+i+'" href="'+esc(recEnviarUrl(r))+'" target="_blank" rel="noopener">Enviar '+(contratoCompleto(r)?'recibo y contrato final':(+r.abono>0?'recibo':'cotización')+' y contrato base')+(r.cliente?' a '+esc(String(r.cliente).split(' ')[0]):'')+'</a>'))+
-        '<div class="rc-act">'+(fechaISODeTexto(r.fecha)&&!r.cargoDe?'<a class="btn btn-line sm" href="'+esc(gcalPuente(gcalRecibo(r)))+'" target="_blank" rel="noopener">📅 Agendar</a>':'')+(R.saldo>0&&waResena(r.telefono)&&!r.cargoDe?'<a class="btn btn-line sm" href="'+esc(waRecordatorioPago(r,R.saldo))+'" target="_blank" rel="noopener">Recordar pago</a>':'')+
+        '<div class="rc-act">'+(fechaISODeTexto(r.fecha)&&!r.cargoDe?'<a class="btn btn-line sm" href="'+esc(gcalPuente(gcalRecibo(r)))+'" target="_blank" rel="noopener">📅 Agregar a Google Calendar</a>':'')+(R.saldo>0&&waResena(r.telefono)&&!r.cargoDe?'<a class="btn btn-line sm" href="'+esc(waRecordatorioPago(r,R.saldo))+'" target="_blank" rel="noopener">Recordar pago</a>':'')+
           '<button type="button" class="btn btn-ghost sm" data-a="recibo-editar" data-i="'+i+'">'+(edit?'Cerrar edición':'Editar datos')+'</button>'+
           '<button type="button" class="btn btn-ghost sm" data-a="recibo-mas" data-i="'+i+'">'+(mas?'Más ▴':'Más ▾')+'</button></div>')+
       (vacio||r.cargoDe?'':danosHtml(r,i))+
@@ -4315,7 +4316,10 @@ function accionAdmin(a,t){
       break;}
     case 'rc-pegar':{var tp=document.getElementById('rc-nuevo');pegarMensajeCliente(tp?tp.value:'');break;}
     case 'recibo-anticipo':{i=+t.dataset.i;var ra=REC[i];if(!ra)break;ra.abono=anticipoDe(ra);ra.comprobanteOk=true;estadoAuto(ra);guardarRecibos();var cfa=confirmarFechaRecibo(ra);A.status='Anticipo de '+fmt(ra.abono)+' registrado. '+(cfa?cfa+' ':'')+(ra.ineNombre?'':'Ahora sube su INE.');renderAdmin(true);break;}
-    case 'recibo-autorizar':{i=+t.dataset.i;if(!REC[i])break;REC[i].ineOk=true;guardarRecibos();A.status='Contrato autorizado. Se abrió la página para enviarle recibo y contrato.';setTimeout(function(){renderAdmin(true);},60);break;}
+    case 'recibo-autorizar':{i=+t.dataset.i;if(!REC[i])break;var ra2=REC[i];ra2.ineOk=true;guardarRecibos();
+      /* 28 nov, Sergio: al autorizar el contrato, la fecha se aparta sola y el recibo pasa a la lista de abajo (ya no fijo arriba) */
+      var cfa=confirmarFechaRecibo(ra2);recSoltar(ra2.id);A.recLista=true;try{sessionStorage.setItem('kalli-rec-lista','1');}catch(e){}
+      A.status='Contrato autorizado'+(cfa?'. '+cfa:'.')+' Se abrió la página para enviarle recibo y contrato.';setTimeout(function(){renderAdmin(true);},60);break;}
     case 'recibo-desautorizar':{i=+t.dataset.i;if(!REC[i])break;REC[i].ineOk=false;guardarRecibos();A.status='Autorización quitada.';renderAdmin(true);break;}
     case 'recibo-parse':{i=+t.dataset.i;var ta=document.getElementById('rc-paste-'+i);var ineP=parseIne(ta?ta.value:''),rc=REC[i];if(rc&&ineP&&rc.folio&&ineP.folio&&ineP.folio!=='—'&&ineP.folio!==rc.folio){A.status='Ese INE es del folio '+ineP.folio+', no de este recibo ('+rc.folio+'). Pégalo en el recibo correcto.';refreshFoot();break;}if(rc&&ineP){delete pasteBuf['rc-paste-'+i];['ineNombre','ineDomicilio','ineClave','ineVigencia'].forEach(function(k){if(ineP[k])rc[k]=ineP[k];});if(ineP.telefono&&!rc.telefono)rc.telefono=ineP.telefono;guardarRecibos();if(A.recEdit===i)A.recEdit=null;rc.ineOk=false;A.status='Listo: datos del INE cargados. Revísalos y toca «Autorizar y enviar».';renderAdmin(true);break;}var pr=prDeTexto(ta?ta.value:'');delete pasteBuf['rc-paste-'+i];if(rc){llenarReciboCot(rc,pr);guardarRecibos();if(pr.lineas.length&&A.recEdit===i)A.recEdit=null;A.status=pr.lineas.length?'Listo: recibo lleno con la cotización.':'No encontré la cotización en ese texto. Pega el mensaje completo.';renderAdmin(true);}break;}
     case 'ct-falta':{A.status=t.dataset.msg||'';refreshFoot();try{toast(A.status);}catch(e){}break;}
