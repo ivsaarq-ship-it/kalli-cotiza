@@ -185,6 +185,13 @@ details.cat>.items{margin-top:12px}
 .rc-filas{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .rc-filas>.ed.rc-chico{border:0;border-radius:0;background:none;margin:0;padding:0 12px;gap:6px}
 .rc-filas>.ed.rc-chico+.ed.rc-chico{border-top:1px solid var(--line)}
+.olist>li.o-plega{display:block;padding:8px 0}
+.o-plega>details>summary{cursor:pointer;padding:0 4px;color:var(--ink);font-weight:500;min-height:0;font-size:.92rem;list-style:none}
+.o-plega>details>summary::-webkit-details-marker{display:none}
+.o-plega>details>summary::after{content:' ▾';color:var(--muted)}
+.o-plega>details[open]>summary::after{content:' ▴'}
+.o-ren.fila-pend{background:rgba(234,179,8,.14);border-radius:6px;padding:2px 6px}
+.o-cuerpo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 0 10px}
 .rc-filas>.ed.rc-chico.fila-pend,tr.fila-pend>td{background:rgba(234,179,8,.14)}
 .rc-filas>.ed.rc-chico.fila-cancel,tr.fila-cancel>td{background:rgba(220,38,38,.13)}
 .rc-chico .rc-pas{padding:7px 0;font-size:.88rem;font-weight:500;min-height:0}
@@ -2239,6 +2246,10 @@ function moveCtl(k,i){return i>0?'<button type="button" class="btn btn-ghost sm"
 /* 21 nov: un recibo en blanco (sin cliente ni conceptos) no cuenta si ese día ya hay un recibo de verdad */
 function rcVacio(r){return !!r&&!r.sinRecibo&&!r.cliente&&!(r.lineas||[]).length;}
 function sinVaciosDuplicados(L){var real={};L.forEach(function(r){var f=r&&!rcVacio(r)&&fechaISODeTexto(r.fecha);if(f)real[f]=1;});return L.filter(function(r){return !(rcVacio(r)&&real[fechaISODeTexto(r.fecha)]);});}
+/* 29 nov, Sergio: cada fecha reservada es un renglón (fecha · cliente · paquete · invitados); lo demás se despliega */
+function fechaRenglon(o){var f=o.fecha,rs=sinVaciosDuplicados((typeof REC!=='undefined'?REC:[]).filter(function(r){return r&&!r.cargoDe&&r.estado!=='cancelado'&&fechaISODeTexto(r.fecha)===f;})),r=rs[0];
+  var t=[cap(fechaCorta(f))+' '+parse(f).getFullYear()].concat(r?[r.cliente||'Sin nombre',reciboPaquete(r),r.invitados?r.invitados+' invitados':'']:[o.nota||'Sin recibo']).filter(Boolean).join(' · ');
+  var pend=r&&reciboResumen(r).saldo>0;return '<span class="o-ren'+(pend?' fila-pend':'')+'">'+esc(t)+'</span>';}
 function fechaInfo(f){
   var rs=sinVaciosDuplicados((typeof REC!=='undefined'?REC:[]).filter(function(r){return r&&!r.cargoDe&&r.estado!=='cancelado'&&fechaISODeTexto(r.fecha)===f;}));
   if(!rs.length)return '<div class="o-info"><span class="hint" style="margin:0">Sin recibo en este celular.</span> <button type="button" class="btn btn-line sm" data-a="rt-datos" data-v="'+esc(f)+'">＋ Datos</button></div>';
@@ -2257,7 +2268,7 @@ function admFechas(d){
     '<div class="legend"><span><i class="sw sw-ok"></i>Libre</span><span><i class="sw sw-busy"></i>Ocupada</span><span><i class="sw sw-held"></i>Apartada temporalmente</span><span><i class="sw sw-pasada"></i>Ya celebrada</span><span><i class="sw sw-hoy"></i>Hoy</span></div></section>'+
   '<details class="block ap-det" style="margin-top:12px"><summary style="min-height:36px;padding-block:6px">Apartar la fecha de un cliente</summary><label class="field" style="margin-top:6px">Pega aquí el mensaje o el link de la cotización<textarea id="ap-paste" rows="2" placeholder="Pega aquí lo que te llegó por WhatsApp"></textarea></label><p style="margin:8px 0 0"><button type="button" class="btn btn-main sm" data-a="ap-link">Apartar esa fecha</button></p></details>'+
   '<section class="block"><h2>Próximas fechas ocupadas<span class="count">'+fut.length+'</span></h2>'+
-    (fut.length?'<ul class="olist">'+fut.map(function(o){return '<li><div class="o-date">'+cap(fechaCorta(o.fecha))+'<small>'+parse(o.fecha).getFullYear()+'</small></div><input class="o-note" id="a-nota-'+o.fecha+'" data-b="ocupadas.'+o.i+'.nota" value="'+esc(o.nota||'')+'" placeholder="Nota interna: folio o tipo de evento" aria-label="Nota para el '+fechaLarga(o.fecha)+'"><button type="button" class="btn btn-ghost sm" data-a="free" data-i="'+o.i+'">Liberar</button>'+fechaInfo(o.fecha)+'</li>';}).join('')+'</ul><p class="hint" style="margin:8px 0 0">Nombre, teléfono, paquete y saldo salen de los recibos guardados en este celular; no se publican.</p>':'<p class="hint">No hay fechas ocupadas.</p>')+
+    (fut.length?'<ul class="olist">'+fut.map(function(o){return '<li class="o-plega"><details data-fecha="'+esc(o.fecha)+'"'+(A.fOpen&&A.fOpen[o.fecha]?' open':'')+'><summary>'+fechaRenglon(o)+'</summary><div class="o-cuerpo"><div class="o-date">'+cap(fechaCorta(o.fecha))+'<small>'+parse(o.fecha).getFullYear()+'</small></div><input class="o-note" id="a-nota-'+o.fecha+'" data-b="ocupadas.'+o.i+'.nota" value="'+esc(o.nota||'')+'" placeholder="Nota interna: folio o tipo de evento" aria-label="Nota para el '+fechaLarga(o.fecha)+'"><button type="button" class="btn btn-ghost sm" data-a="free" data-i="'+o.i+'">Liberar</button>'+fechaInfo(o.fecha)+'</div></details></li>';}).join('')+'</ul><p class="hint" style="margin:8px 0 0">Nombre, teléfono, paquete y saldo salen de los recibos guardados en este celular; no se publican.</p>':'<p class="hint">No hay fechas ocupadas.</p>')+
     '<p class="warn">Las notas se guardan dentro de la página publicada. Escribe el folio o el tipo de evento, no nombres ni teléfonos de clientes.</p>'+
     (past?'<p class="hint">'+past+' fecha(s) pasada(s) guardada(s). <button type="button" class="btn btn-ghost sm" data-a="clear-past">Borrarlas</button></p>':'')+
   '</section>'+
@@ -2534,6 +2545,7 @@ function aplicarCorrecciones(){
 function recListaPon(v){A.recLista=!!v;try{sessionStorage.setItem('kalli-rec-lista',v?'1':'0');}catch(e){}}
 /* el recibo que se está armando (nuevo, pegado o de nota) se queda fijo arriba aunque ya tenga cliente; se recuerda en la sesión (hasta 3) */
 function recTopIds(){if(!A.recTop){try{A.recTop=JSON.parse(sessionStorage.getItem('kalli-rec-top')||'[]');}catch(e){A.recTop=[];}if(!Array.isArray(A.recTop))A.recTop=[];}return A.recTop;}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.tagName==='DETAILS'&&d.dataset&&d.dataset.fecha){A.fOpen=A.fOpen||{};A.fOpen[d.dataset.fecha]=d.open;}},true);
 function recSoltar(id){A.recTop=recTopIds().filter(function(x){return x!==id;});try{sessionStorage.setItem('kalli-rec-top',JSON.stringify(A.recTop));}catch(e){}}
 function recVer(id){if(!id)return;var L=recTopIds().filter(function(x){return x!==id;});L.unshift(id);A.recTop=L.slice(0,3);try{sessionStorage.setItem('kalli-rec-top',JSON.stringify(A.recTop));}catch(e){}}
 function admRecibos(){
