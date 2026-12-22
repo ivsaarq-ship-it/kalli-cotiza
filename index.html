@@ -457,6 +457,8 @@ details summary{cursor:pointer;color:var(--agave);font-weight:600;font-size:.93r
 .bar-wa{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
 .bar-wa svg{width:28px;height:28px;display:block}
 .bar-wa:active{transform:scale(.94)}
+/* 22 dic, Sergio: el WhatsApp y el micrófono se encimaban con el precio: en celular flotan arriba de la barra, a la derecha */
+@media (max-width:520px){.bar .bar-wa,.bar .bar-mic{position:absolute;top:-56px;z-index:21}.bar .bar-mic{right:16px}.bar .bar-wa{right:68px}}
 .bar-l{display:block;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-v{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar-act{display:flex;gap:4px;flex:none}
@@ -567,6 +569,8 @@ label.chk{min-height:44px}
 <script id="kalli-app">
 (function(){
 'use strict';
+/* 22 dic: si algo impide abrir la app (datos viejos de este navegador), en vez de pantalla en blanco se ve el error y un botón para reintentar sin la cotización guardada (los recibos no se tocan) */
+window.addEventListener('error',function(ev){try{var a=document.getElementById('app');if(a&&!a.children.length){a.innerHTML='<div style="padding:24px;font:16px/1.5 system-ui,sans-serif"><b>La app no pudo abrir en este navegador.</b><p style="font-size:13px;color:#888">'+String((ev&&ev.message)||'').replace(/[<>&]/g,'')+'</p><p><button type="button" id="kalli-reintentar" style="padding:12px 18px;font:inherit;border-radius:10px">Reintentar</button></p></div>';var bt=document.getElementById('kalli-reintentar');if(bt)bt.addEventListener('click',function(){try{localStorage.removeItem('kalli-cotizacion-v1');}catch(e){}location.reload();});}}catch(e){}});
 /* Puente para abrir Google Calendar del celular: solo corre como página principal (GitHub) con ?cal=N */
 var KCAL=(function(){try{return window.top===window.self?((/[?&]cal=(\d)/.exec(location.search)||[])[1]||null):null;}catch(e){return null;}})();
 if(KCAL){
@@ -1617,23 +1621,27 @@ function provCard(pv){
   var btns=wu?'<a class="btn btn-line sm" href="'+wu+'" target="_blank" rel="noopener">Pedir información con '+esc(D.negocio.nombre)+'</a>':'';
   return '<div class="prov-card">'+(pv.foto?'<img class="cover" src="'+esc(pv.foto)+'" alt="'+esc(pv.nombre)+'" loading="lazy">':'')+
     (pv.logo?'<img class="logo" src="'+esc(pv.logo)+'" alt="Logo de '+esc(pv.nombre)+'" loading="lazy">':'<span></span>')+
-    '<div><span class="lbl" style="margin:0">Proveedor recomendado</span><h3>'+esc(pv.nombre)+'</h3>'+(pv.nota?'<p>'+esc(pv.nota)+'</p>':'')+'<p>Marca «Me interesa» en lo que quieras: te confirmamos precio y disponibilidad.</p></div>'+
+    '<div><span class="lbl" style="margin:0">Proveedor recomendado</span><h3>'+esc(pv.nombre)+'</h3>'+(pv.nota?'<p>'+esc(pv.nota)+'</p>':'')+'<p>Toca «Cotizar con Kalli» en lo que quieras: te confirmamos precio y disponibilidad por WhatsApp.</p></div>'+
     (btns?'<div class="alt-btns">'+btns+'</div>':'')+'</div>';
 }
 function itemFotos(it){
   var f=(it.fotos||[]).filter(Boolean);if(!f.length)return '';
   return '<div class="item-fotos'+(f.length===1?' una':'')+'">'+f.map(function(u,k){return '<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt="'+esc(it.nombre)+(f.length>1?' — foto '+(k+1):'')+'" loading="lazy"></a>';}).join('')+'</div>';
 }
+/* 22 dic, Sergio: en estas secciones no va precio ni «Agregar»: solo qué es y «Cotizar con Kalli» (WhatsApp con el servicio); él le pregunta al proveedor */
+var CAT_KALLI=['Mejora tu comida','Brincolines','Música, luz y sonido','Comida y bebidas','Barra de snacks','Decoración','Foto y video'];
+function cotizaKalli(it){return !!it&&CAT_KALLI.indexOf(esMejora(it)?'Mejora tu comida':it.categoria)>=0;}
+function waCotizaItem(it){var t='Hola, me interesa este servicio: '+(it.nombre||'')+(S.fecha?' para mi evento del '+fechaLarga(S.fecha):'')+(S.invitados?', '+S.invitados+' invitados':'')+'. ¿Me pasan precio y disponibilidad?';return 'https://wa.me/'+String(D.negocio.whatsapp).replace(/\D/g,'')+'?text='+encodeURIComponent(t);}
 function itemRow(it,p,inv,plegar){
   var inc=incluido(it,p)||autoDelPaquete(it,p),q=S.items[it.id]||0,on=!inc&&q>0,extra='';
   var cam=(!incluido(it,p)&&autoBase(it,p)&&it.quitable)?autoCambiado(it):'';
   var pr=precioInv(it,inv),oculto=(it.grupo==='comida-banquete'&&!esMejora(it))||!!it.ocultarPrecio;
   if(it.unidad==='persona')extra=esMejora(it)?'':' · '+fmt(pr*inv)+' para '+inv;
   if(it.unidad==='mesa'){var mu=mesasUsadas(inv);extra=' · '+mu+' mesas = '+fmt(pr*mu);}
-  var act,info=!!it.soloInfo&&!inc&&!cam;
+  var act,ck=cotizaKalli(it),info=(!!it.soloInfo||ck)&&!inc&&!cam;
   if(cam)act='<span class="inc-badge">'+(cam==='quitado'?'Quitado de tu paquete':'Cambiado por tu selección')+'</span><button type="button" class="btn btn-line sm" data-sinauto="'+esc(it.id)+'">Volver a incluirlo</button>';
   else if(inc)act='<span class="inc-badge">Incluido en tu paquete</span>'+(autoBase(it,p)&&it.quitable?'<button type="button" class="btn btn-line sm" data-sinauto="'+esc(it.id)+'">Quitar o cambiar</button>':'');
-  else if(info){act=interesBtn(it.id);}
+  else if(info){act=ck?'<a class="btn btn-line sm" href="'+esc(waCotizaItem(it))+'" target="_blank" rel="noopener">Cotizar con '+esc(D.negocio.nombre.split(' ')[0])+'</a>':interesBtn(it.id);}
   else if(it.id==='refresco-hielo'&&!refrescoOk()){act='<span class="inc-badge">Primero agrega meseros</span>';}
   else if(it.id==='mesero-horaextra'&&(!meseroBarmanCount(inv,p)||!horasExtra())){act='<span class="inc-badge">'+(!meseroBarmanCount(inv,p)?'Primero agrega meseros':'Primero agrega hora extra')+'</span>';}
   else if(it.unidad==='hora'&&on)act='<div class="qty"><button type="button" data-hq="'+esc(it.id)+'" data-d="-1" aria-label="Una hora menos">−</button><span><input class="qty-in" type="number" inputmode="numeric" pattern="[0-9]*" data-qin="'+esc(it.id)+'" value="'+q+'" aria-label="Horas de '+esc(it.nombre)+'"> h</span><button type="button" data-hq="'+esc(it.id)+'" data-d="1" aria-label="Una hora más">+</button></div>'+(tieneElem(it)?'<div class="qty"><button type="button" data-eq="'+esc(it.id)+'" data-d="-1" aria-label="Un elemento menos">−</button><span>'+elemSel(it)+' elem.</span><button type="button" data-eq="'+esc(it.id)+'" data-d="1" aria-label="Un elemento más">+</button></div>':'');
@@ -1689,7 +1697,7 @@ function v3(){
           /* varios extras del mismo proveedor en un solo menú desplegable (campo «menu» en los datos) */
           if(it.prov&&!vistos[it.prov]&&it.menu!==menu){vistos[it.prov]=1;var pv0=provExt(it.prov);if(pv0)h+=provCard(pv0);}
           if(it.menu&&it.menu!==menu){menu=it.menu;var del=visibles.filter(function(x){return x.menu===menu;}),eleg=del.filter(function(x){return (S.items[x.id]||0)>0;}).length,mk='menu-'+menu,ab=openCat.hasOwnProperty(mk)?!!openCat[mk]:eleg>0;
-            var pr=del.filter(function(x){return !x.soloInfo;}).map(function(x){return precioInv(x,inv);}).filter(function(v){return v>0;}),desde=pr.length?Math.min.apply(null,pr):0;
+            var pr=del.filter(function(x){return !x.soloInfo&&!cotizaKalli(x);}).map(function(x){return precioInv(x,inv);}).filter(function(v){return v>0;}),desde=pr.length?Math.min.apply(null,pr):0;
             h+='<details class="item-menu" data-cat="'+esc(mk)+'"'+(ab?' open':'')+'><summary><span class="im-t">'+esc(menu)+(eleg?' <span class="cat-badge">'+eleg+' elegido'+(eleg>1?'s':'')+'</span>':'')+'</span><span class="im-s">'+esc(it.menuTxt||(del.length+' opciones'))+(desde?' · desde '+fmt(desde):'')+'</span></summary><div class="items">';}
           if(it.prov&&!vistos[it.prov]){vistos[it.prov]=1;var pv=provExt(it.prov);if(pv)h+=provCard(pv);}
           h+=itemRow(it,p,inv);});
